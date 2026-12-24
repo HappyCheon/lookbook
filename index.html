@@ -206,6 +206,40 @@
   }
   .lb-spinner{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
   .lb-spinner .spinner{border-color:rgba(255,255,255,.2);border-top-color:#fff}
+
+  /* ---------- 올리기 모달 (2026-12-25) ---------- */
+  .btn-upload{color:#8a5a5f}
+  #upload-modal{position:fixed;inset:0;z-index:120;background:rgba(24,19,15,.55);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto}
+  .up-card{width:100%;max-width:460px;max-height:calc(100dvh - 32px);overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:18px 16px 16px;color:var(--ink)}
+  .up-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+  .up-head strong{font-size:16.5px;letter-spacing:-.02em}
+  .up-x{width:34px;height:34px;border:0;border-radius:10px;background:var(--chip);color:var(--ink);font-size:15px}
+  .up-hint,.up-note{margin:0 0 10px;font-size:12px;color:var(--muted);line-height:1.5;word-break:keep-all}
+  .up-note{margin:10px 0 0}
+  .up-pick{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border:1.5px dashed var(--accent);border-radius:12px;background:#fff;color:var(--accent);font-size:13.5px;font-weight:700;cursor:pointer;padding:8px 10px;text-align:center}
+  .up-pick input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+  .up-list{list-style:none;margin:10px 0 0;padding:0;max-height:150px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+  .up-list li{display:flex;gap:8px;align-items:baseline;padding:7px 10px;font-size:12px;border-bottom:1px solid var(--line)}
+  .up-list li:last-child{border-bottom:0}
+  .up-list .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+  .up-list .tag{flex:0 0 auto;padding:1px 6px;border-radius:999px;background:var(--chip);color:var(--muted);font-size:11px;font-weight:700}
+  .up-list .st{flex:0 0 auto;font-size:11px;color:var(--muted);font-weight:700}
+  .up-list li.ok .st{color:#3d7a4f}
+  .up-list li.fail .st{color:#a33a3a}
+  .up-row{display:flex;gap:8px;margin-top:12px}
+  .up-field{flex:1;min-width:0;margin-top:10px}
+  .up-row .up-field{margin-top:0}
+  .up-field label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:0 0 5px 2px}
+  .up-field input,.up-field select{width:100%;height:42px;padding:0 10px;border-radius:10px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-size:14px;outline:none}
+  .up-field input:focus,.up-field select:focus{border-color:var(--accent)}
+  .up-progress{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--muted)}
+  .up-bar{flex:1;height:7px;border-radius:999px;background:var(--chip);overflow:hidden}
+  .up-bar-in{height:100%;width:0;background:var(--accent);transition:width .2s}
+  .up-actions{display:flex;gap:8px;margin-top:14px}
+  .up-actions .icon-btn{height:48px;padding:0 18px;border-radius:12px}
+  .up-actions .btn-primary{flex:1;margin-top:0}
+  .icon-btn:disabled,.up-x:disabled{opacity:.55;cursor:default}
+  @media (max-width:430px){ .btn-upload span{display:none} .btn-upload{padding:0} }
 </style>
 </head>
 <body>
@@ -263,6 +297,10 @@
           <span id="brand-sub">아침 룩 · 저녁 해변</span>
         </div>
       </div>
+      <button type="button" class="icon-btn btn-upload" id="btn-upload" aria-label="사진·동영상 올리기" title="올리기">
+        <svg viewBox="0 0 24 24"><path d="M12 16V5"/><path d="M7.5 9.5L12 5l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+        <span>올리기</span>
+      </button>
       <button type="button" class="icon-btn" id="btn-reload" aria-label="새로고침" title="새로고침">
         <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6"/><path d="M20 4v7h-7"/></svg>
       </button>
@@ -286,6 +324,39 @@
 </section>
 
 <footer class="foot" id="foot" hidden></footer>
+
+<!-- 올리기 모달 -->
+<div id="upload-modal" role="dialog" aria-modal="true" aria-labelledby="up-title" hidden>
+  <div class="up-card">
+    <div class="up-head">
+      <strong id="up-title">사진 · 동영상 올리기</strong>
+      <button type="button" class="up-x" id="up-close" aria-label="올리기 창 닫기">✕</button>
+    </div>
+    <p class="up-hint">여러 개를 한 번에 고를 수 있어요. 고른 파일 전체에 같은 날짜·구분을 적용합니다.</p>
+    <label class="up-pick" for="up-files">📁 파일 고르기 (사진·동영상 여러 개)
+      <input type="file" id="up-files" accept="image/*,video/*" multiple>
+    </label>
+    <p class="up-hint" id="up-sum" style="margin:10px 0 0" hidden></p>
+    <ul class="up-list" id="up-list" hidden></ul>
+    <div class="up-row">
+      <div class="up-field"><label for="up-date">날짜</label><input type="date" id="up-date"></div>
+      <div class="up-field"><label for="up-cat">구분 (사진)</label>
+        <select id="up-cat">
+          <option value="evening">저녁 해변</option>
+          <option value="morning">아침 룩</option>
+        </select>
+      </div>
+    </div>
+    <div class="up-field"><label for="up-caption">캡션 (비워 두면 자동)</label><input type="text" id="up-caption" placeholder="예: 저녁 해변 · 라벤더"></div>
+    <p class="up-note">사진은 WebP로 바꿔 원본 해상도 그대로, 동영상은 mp4·mov 원본 그대로 올라갑니다(한 파일 최대 50MB). 파일 이름에 front·side·back·morning 이 있으면 구분을 자동으로 맞춥니다.</p>
+    <p class="form-error" id="up-error" role="alert" hidden></p>
+    <div class="up-progress" id="up-progress" hidden><div class="up-bar"><div class="up-bar-in" id="up-bar-in"></div></div><span id="up-progress-text"></span></div>
+    <div class="up-actions">
+      <button type="button" class="icon-btn" id="up-cancel">취소</button>
+      <button type="button" class="btn-primary" id="up-go" disabled>올리기</button>
+    </div>
+  </div>
+</div>
 
 <!-- 라이트박스 -->
 <div id="lightbox" role="dialog" aria-modal="true" aria-label="사진 크게 보기" hidden>
@@ -1049,6 +1120,252 @@
       renderTimeline();
     });
   }
+
+  /* ================= 직접 올리기 (2026-12-25) ================= */
+  var up = { files: [], items: [], busy: false };
+  var upEl = {
+    modal: $('upload-modal'), files: $('up-files'), list: $('up-list'), date: $('up-date'),
+    cat: $('up-cat'), caption: $('up-caption'), error: $('up-error'), progress: $('up-progress'),
+    bar: $('up-bar-in'), ptext: $('up-progress-text'), go: $('up-go'), cancel: $('up-cancel'), close: $('up-close'), sum: $('up-sum')
+  };
+
+  function todayISO(){
+    var d = new Date();
+    var p = function(n){ return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate());
+  }
+  function fileKind(f){
+    if(f.type && f.type.indexOf('video/') === 0) return 'video';
+    if(/\.(mp4|m4v|mov|webm)$/i.test(f.name || '')) return 'video';
+    return 'image';
+  }
+  function videoPrep(f){
+    var m = /\.([a-z0-9]+)$/i.exec(f.name || '');
+    var ext = m ? m[1].toLowerCase() : 'mp4';
+    if(ext === 'm4v') ext = 'mp4';
+    if(ext !== 'mp4' && ext !== 'mov' && ext !== 'webm') ext = 'mp4';
+    var ctype = ext === 'mov' ? 'video/quicktime' : (ext === 'webm' ? 'video/webm' : 'video/mp4');
+    return { blob: f, ctype: ctype, ext: ext };
+  }
+  function detectPose(name, category){
+    var n = String(name || '').toLowerCase();
+    if(/back|뒤/.test(n)) return 'back';
+    if(/side|옆/.test(n)) return 'side';
+    if(/front|앞/.test(n)) return 'front';
+    return category === 'morning' ? 'look' : 'front';
+  }
+  function fmtSize(n){
+    if(n >= 1048576) return (Math.round(n / 104857.6) / 10) + 'MB';
+    return Math.max(1, Math.round(n / 1024)) + 'KB';
+  }
+  function sanitizeBase(name){
+    var b = String(name || '').replace(/\.[^.]+$/, '');
+    b = b.replace(/^\d{4}-\d{2}-\d{2}[-_]/, '');
+    b = b.replace(/[^A-Za-z0-9가-힣@._-]+/g, '-').replace(/-+/g, '-').replace(/^[-_.]+|[-_.]+$/g, '');
+    if(b.length > 60) b = b.slice(0, 60);
+    return b || 'upload';
+  }
+  function uniquePath(cat, date, base, ext){
+    var folder = (cat === 'video') ? 'video' : cat;
+    var stem = date + '-' + base;
+    var path = folder + '/' + stem + '.' + ext;
+    var n = 2;
+    while(state.items.some(function(x){ return x.storage_path === path; })){
+      path = folder + '/' + stem + '-' + n + '.' + ext; n++;
+    }
+    return path;
+  }
+  function encodePath(p){ return p.split('/').map(encodeURIComponent).join('/'); }
+  function captionFor(isVideo, category, pose, rawCaption, fileName){
+    var c = (rawCaption || '').trim();
+    var label = POSE_LABEL[pose] || '';
+    if(category === 'video' || isVideo){
+      return c || String(fileName).replace(/\.[^.]+$/, '');
+    }
+    if(category === 'morning') return c || '아침 출근룩';
+    if(c){
+      if(c.indexOf(label) !== -1) return c;
+      return c + ' · ' + label;
+    }
+    return '저녁 해변 · ' + label;
+  }
+  function convertImage(file){
+    return new Promise(function(resolve, reject){
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function(){
+        try{
+          var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          var maxSide = 2304;
+          var sc = Math.min(1, maxSide / Math.max(w, h));
+          var cw = Math.max(1, Math.round(w * sc)), ch = Math.max(1, Math.round(h * sc));
+          var c = document.createElement('canvas'); c.width = cw; c.height = ch;
+          var ctx = c.getContext('2d');
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cw, ch);
+          ctx.drawImage(img, 0, 0, cw, ch);
+          URL.revokeObjectURL(url);
+          c.toBlob(function(b){
+            if(b && b.type === 'image/webp'){
+              resolve({ blob: b, ctype: 'image/webp', ext: 'webp' });
+            }else{
+              var t = (file.type === 'image/jpeg' || file.type === 'image/png') ? file.type : 'image/jpeg';
+              resolve({ blob: file, ctype: t, ext: (t === 'image/png' ? 'png' : 'jpg') });
+            }
+          }, 'image/webp', 0.88);
+        }catch(e){ URL.revokeObjectURL(url); reject(e); }
+      };
+      img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error('이미지를 읽지 못했어요')); };
+      img.src = url;
+    });
+  }
+
+  function renderUploadList(){
+    var list = upEl.list;
+    list.innerHTML = '';
+    list.hidden = !up.items.length;
+    up.items.forEach(function(it){
+      var li = document.createElement('li');
+      if(it.status === 'ok') li.className = 'ok';
+      if(it.status === 'fail') li.className = 'fail';
+      var nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = it.file.name;
+      var tag = document.createElement('span'); tag.className = 'tag';
+      if(it.kind === 'video'){
+        tag.textContent = '동영상 · ' + fmtSize(it.file.size);
+      }else{
+        var pose = upEl.cat.value === 'morning' ? '아침' : POSE_LABEL[detectPose(it.file.name, upEl.cat.value)];
+        tag.textContent = pose + ' · ' + fmtSize(it.file.size);
+      }
+      var st = document.createElement('span'); st.className = 'st';
+      st.textContent = it.status === 'ok' ? '완료' : it.status === 'fail' ? '실패' : it.status === 'upload' ? '올리는 중…' : (it.msg || '');
+      li.appendChild(nm); li.appendChild(tag); li.appendChild(st);
+      it.li = li; it.stEl = st;
+      list.appendChild(li);
+    });
+  }
+
+  function setUploadFiles(fileList){
+    var arr = Array.prototype.slice.call(fileList || []);
+    up.files = arr;
+    up.items = arr.map(function(f){ return { file: f, kind: fileKind(f), status: 'wait', msg: '' }; });
+    if(arr.length){
+      var names = arr.map(function(f){ return String(f.name).toLowerCase(); }).join(' ');
+      if(/morning|아침/.test(names)) upEl.cat.value = 'morning';
+    }
+    upEl.go.disabled = !arr.length || up.busy;
+    upEl.error.hidden = true;
+    if(arr.length){
+      var photos = up.items.filter(function(x){ return x.kind === 'image'; }).length;
+      var videos = up.items.length - photos;
+      upEl.sum.textContent = up.items.length + '개 골랐어요' + (photos ? ' · 사진 ' + photos : '') + (videos ? ' · 동영상 ' + videos : '');
+      upEl.sum.hidden = false;
+    }else{
+      upEl.sum.textContent = ''; upEl.sum.hidden = true;
+    }
+    renderUploadList();
+  }
+
+  function openUpload(){
+    upEl.date.value = todayISO();
+    upEl.caption.value = '';
+    upEl.cat.value = 'evening';
+    try{ upEl.files.value = ''; }catch(e){}
+    setUploadFiles([]);
+    upEl.error.hidden = true; upEl.error.textContent = '';
+    upEl.progress.hidden = true;
+    upEl.bar.style.width = '0%'; upEl.ptext.textContent = '';
+    upEl.go.textContent = '올리기'; upEl.go.disabled = true;
+    up.busy = false;
+    upEl.modal.hidden = false;
+  }
+  function closeUpload(){
+    if(up.busy) return;
+    upEl.modal.hidden = true;
+  }
+  function showUpError(msg){ upEl.error.textContent = msg; upEl.error.hidden = false; }
+
+  function startUpload(){
+    if(up.busy || !up.items.length) return;
+    var date = upEl.date.value || todayISO();
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ showUpError('날짜를 먼저 골라 주세요.'); return; }
+    var category = (upEl.cat.value === 'morning') ? 'morning' : 'evening';
+    var rawCaption = upEl.caption.value;
+    up.busy = true;
+    upEl.go.disabled = true; upEl.go.textContent = '올리는 중…';
+    upEl.error.hidden = true;
+    upEl.progress.hidden = false;
+    upEl.bar.style.width = '0%';
+    var total = up.items.length, done = 0, failed = 0;
+    function updateBar(){
+      var processed = done + failed;
+      upEl.bar.style.width = Math.round(processed / total * 100) + '%';
+      upEl.ptext.textContent = processed + ' / ' + total;
+    }
+    updateBar();
+    var chain = Promise.resolve();
+    up.items.forEach(function(it){
+      chain = chain.then(function(){
+        if(it.status === 'ok'){ done++; updateBar(); return; }
+        it.status = 'upload'; it.msg = '';
+        if(it.stEl) it.stEl.textContent = '올리는 중…';
+        var isVideo = it.kind === 'video';
+        var pose = isVideo ? 'video' : detectPose(it.file.name, category);
+        var prep = isVideo ? Promise.resolve(videoPrep(it.file)) : convertImage(it.file);
+        return prep.then(function(p){
+          var cat = isVideo ? 'video' : category;
+          var base = sanitizeBase(it.file.name);
+          var path = uniquePath(cat, date, base, p.ext);
+          var row = { photo_date: date, category: cat, pose: pose, kind: isVideo ? 'video' : 'photo',
+                      storage_path: path, caption: captionFor(isVideo, cat, pose, rawCaption, it.file.name) };
+          return authedFetch('/storage/v1/object/' + BUCKET + '/' + encodePath(path), {
+            method: 'POST',
+            headers: { 'Content-Type': p.ctype, 'x-upsert': 'false', 'cache-control': '3600' },
+            body: p.blob
+          }).then(function(r){
+            if(!r.ok) return r.text().then(function(t){ throw new Error('저장소 ' + r.status + ' ' + t.slice(0, 100)); });
+            return authedFetch('/rest/v1/lookbook_items', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
+              body: JSON.stringify([row])
+            }).then(function(r2){
+              if(!r2.ok) return r2.text().then(function(t){ throw new Error('목록 ' + r2.status + ' ' + t.slice(0, 100)); });
+              return r2.json().catch(function(){ return []; }).then(function(rows){ state.items.push(rows[0] || row); });
+            });
+          });
+        }).then(function(){
+          it.status = 'ok'; done++;
+        }).catch(function(err){
+          it.status = 'fail'; failed++;
+          it.msg = String((err && err.message) || err).slice(0, 80);
+        }).then(function(){
+          if(it.stEl) it.stEl.textContent = it.status === 'ok' ? '완료' : '실패';
+          if(it.li) it.li.className = it.status === 'ok' ? 'ok' : 'fail';
+          updateBar();
+        });
+      });
+    });
+    chain.then(function(){
+      up.busy = false;
+      if(done > 0){ reloadGalleryKeepView().catch(function(){}); }
+      if(failed === 0){
+        upEl.modal.hidden = true;
+        return;
+      }
+      upEl.go.textContent = '실패한 것 다시 올리기';
+      upEl.go.disabled = false;
+      showUpError(failed + '개를 올리지 못했어요. 파일 형식·크기(한 파일 50MB)를 확인해 주세요.');
+    });
+  }
+
+  $('btn-upload').addEventListener('click', openUpload);
+  upEl.close.addEventListener('click', closeUpload);
+  upEl.cancel.addEventListener('click', closeUpload);
+  upEl.go.addEventListener('click', startUpload);
+  upEl.files.addEventListener('change', function(){ setUploadFiles(this.files); });
+  upEl.cat.addEventListener('change', function(){ if(!up.busy) renderUploadList(); });
+  upEl.modal.addEventListener('click', function(e){ if(e.target === upEl.modal) closeUpload(); });
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape' && !upEl.modal.hidden){ e.preventDefault(); closeUpload(); }
+  });
 
   /* ================= 시작 ================= */
   (function init(){
