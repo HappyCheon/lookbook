@@ -120,8 +120,9 @@
   .grid.all{grid-template-columns:repeat(2,minmax(0,1fr))}
   .grid.morning{grid-template-columns:minmax(0,340px)}
   .grid.evening{grid-template-columns:repeat(3,minmax(0,1fr))}
-  @media (min-width:640px){ .grid{max-width:100%} .grid.evening{grid-template-columns:repeat(3,minmax(0,240px))} .grid.morning{grid-template-columns:minmax(0,360px)} }
-  @media (min-width:820px){ .grid.all{grid-template-columns:repeat(4,minmax(0,1fr))} .grid.evening{grid-template-columns:repeat(3,minmax(0,270px))} }
+  .grid.video{grid-template-columns:repeat(2,minmax(0,1fr))}
+  @media (min-width:640px){ .grid{max-width:100%} .grid.evening{grid-template-columns:repeat(3,minmax(0,240px))} .grid.morning{grid-template-columns:minmax(0,360px)} .grid.video{grid-template-columns:repeat(3,minmax(0,240px))} }
+  @media (min-width:820px){ .grid.all{grid-template-columns:repeat(4,minmax(0,1fr))} .grid.evening{grid-template-columns:repeat(3,minmax(0,270px))} .grid.video{grid-template-columns:repeat(3,minmax(0,270px))} }
 
   .tile{
     position:relative;display:block;width:100%;padding:0;border:0;border-radius:var(--radius);overflow:hidden;
@@ -144,6 +145,19 @@
     content:"사진을 불러오지 못했어요";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
     padding:10px;text-align:center;color:var(--muted);font-size:12px;background:#efe8df;
   }
+  /* ---------- 동영상 타일 (2026-12-25) ---------- */
+  .tile video{display:block;width:100%;height:100%;object-fit:cover;background:#1a1512;transition:opacity .25s ease, transform .3s ease;opacity:0;pointer-events:none}
+  .tile video.ready{opacity:1}
+  @media (hover:hover){ .tile:hover video{transform:scale(1.025)} }
+  .tile.video-tile .badge{background:rgba(185,106,118,.88)}
+  .tile.video-tile.failed::after{content:"동영상을 불러오지 못했어요"}
+  .tile .play{
+    position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;
+    background:rgba(24,19,15,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    display:flex;align-items:center;justify-content:center;pointer-events:none;transition:transform .16s ease, background .16s ease;
+  }
+  .tile .play svg{width:22px;height:22px;fill:#fff;margin-left:3px}
+  @media (hover:hover){ .tile:hover .play{transform:scale(1.06);background:rgba(185,106,118,.9)} }
 
   .empty,.fatal{
     max-width:420px;margin:48px auto;text-align:center;color:var(--muted);background:var(--surface);
@@ -175,6 +189,9 @@
     opacity:0;transition:opacity .2s ease;-webkit-user-drag:none;user-select:none;
   }
   .lb-stage img.ready{opacity:1}
+  .lb-stage video{
+    max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block;border-radius:6px;background:#000;
+  }
   .lb-nav{
     position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;z-index:2;
     background:rgba(20,18,16,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
@@ -261,6 +278,7 @@
       <button type="button" class="tab" role="tab" id="tab-all" data-filter="all" aria-selected="true">전체 <span class="n" id="n-all">0</span></button>
       <button type="button" class="tab" role="tab" id="tab-morning" data-filter="morning" aria-selected="false">아침 룩 <span class="n" id="n-morning">0</span></button>
       <button type="button" class="tab" role="tab" id="tab-evening" data-filter="evening" aria-selected="false">저녁 해변 <span class="n" id="n-evening">0</span></button>
+      <button type="button" class="tab" role="tab" id="tab-video" data-filter="video" aria-selected="false">🎬 동영상 <span class="n" id="n-video">0</span></button>
     </div>
   </div>
 
@@ -282,6 +300,7 @@
       <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
     </button>
     <img id="lb-img" alt="">
+    <video id="lb-video" controls playsinline preload="metadata" hidden></video>
     <div class="lb-spinner" id="lb-spinner"><div class="spinner" aria-hidden="true"></div></div>
     <button type="button" class="lb-btn lb-nav next" id="lb-next" aria-label="다음 사진">
       <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
@@ -303,8 +322,9 @@
   var SIGN_TTL = 21600;          // 서명 URL 유효 시간(초) = 6시간
   var SIGN_REFRESH_BEFORE = 3600; // 만료 1시간 전에 다시 서명
 
-  var POSE_LABEL = { look:'아침', front:'정면', side:'옆모습', back:'뒷모습' };
-  var POSE_ORDER = { look:0, front:1, side:2, back:3 };
+  var POSE_LABEL = { look:'아침', front:'정면', side:'옆모습', back:'뒷모습', video:'동영상' };
+  var POSE_ORDER = { look:0, front:1, side:2, back:3, video:4 };
+  function isVideo(it){ return !!(it && (it.kind === 'video' || it.category === 'video' || it.pose === 'video')); }
   var WEEKDAY = ['일','월','화','수','목','금','토'];
 
   /* ================= 상태 ================= */
@@ -435,7 +455,7 @@
 
   /* ================= 데이터 ================= */
   function fetchItems(){
-    var q = '/rest/v1/lookbook_items?select=id,photo_date,category,pose,storage_path,caption'
+    var q = '/rest/v1/lookbook_items?select=id,photo_date,category,pose,kind,storage_path,caption'
           + '&order=photo_date.desc,category.asc,pose.asc&limit=2000';
     return authedFetch(q).then(function(r){
       return r.json().catch(function(){ return null; }).then(function(j){
@@ -518,9 +538,11 @@
   function buildGroups(items, filter){
     var byDate = new Map();
     items.forEach(function(it){
-      if(!byDate.has(it.photo_date)) byDate.set(it.photo_date, { morning: [], evening: [] });
+      if(!byDate.has(it.photo_date)) byDate.set(it.photo_date, { morning: [], evening: [], video: [] });
       var g = byDate.get(it.photo_date);
-      if(it.category === 'morning') g.morning.push(it); else g.evening.push(it);
+      if(isVideo(it)) g.video.push(it);
+      else if(it.category === 'morning') g.morning.push(it);
+      else g.evening.push(it);
     });
     var dates = Array.from(byDate.keys()).sort().reverse();
     var groups = [];
@@ -528,15 +550,18 @@
       var g = byDate.get(date);
       g.morning.sort(function(a,b){ return POSE_ORDER[a.pose] - POSE_ORDER[b.pose]; });
       g.evening.sort(function(a,b){ return POSE_ORDER[a.pose] - POSE_ORDER[b.pose]; });
+      g.video.sort(function(a,b){ return String(a.storage_path).localeCompare(String(b.storage_path)); });
       var list = [];
       if(filter === 'all' || filter === 'morning') list = list.concat(g.morning);
       if(filter === 'all' || filter === 'evening') list = list.concat(g.evening);
-      if(list.length) groups.push({ date: date, morning: g.morning, evening: g.evening, items: list });
+      if(filter === 'all' || filter === 'video') list = list.concat(g.video);
+      if(list.length) groups.push({ date: date, morning: g.morning, evening: g.evening, video: g.video, items: list });
     });
     return groups;
   }
 
   function tileLabel(it){
+    if(isVideo(it)) return '동영상';
     if(it.category === 'morning') return '아침';
     return POSE_LABEL[it.pose] || it.pose;
   }
@@ -545,11 +570,12 @@
   }
 
   function createTile(it, index){
+    var vid = isVideo(it);
     var btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'tile ' + (it.category === 'morning' ? 'morning-tile' : 'evening-tile');
+    btn.className = 'tile ' + (vid ? 'video-tile' : (it.category === 'morning' ? 'morning-tile' : 'evening-tile'));
     btn.setAttribute('data-index', String(index));
-    btn.setAttribute('aria-label', altText(it) + ' 크게 보기');
+    btn.setAttribute('aria-label', altText(it) + (vid ? ' 재생해서 보기' : ' 크게 보기'));
 
     var loader = document.createElement('span');
     loader.className = 'loader';
@@ -557,6 +583,38 @@
     var badge = document.createElement('span');
     badge.className = 'badge';
     badge.textContent = tileLabel(it);
+
+    if(vid){
+      var video = document.createElement('video');
+      video.muted = true; video.defaultMuted = true; video.playsInline = true;
+      video.setAttribute('muted', ''); video.setAttribute('playsinline', '');
+      video.setAttribute('preload', 'metadata'); video.setAttribute('aria-hidden', 'true');
+      video.tabIndex = -1;
+      var vready = function(){ video.classList.add('ready'); btn.classList.add('loaded'); };
+      video.addEventListener('loadeddata', vready);
+      video.addEventListener('loadedmetadata', vready);
+      video.addEventListener('error', function(){
+        if(!btn.dataset.retried){
+          btn.dataset.retried = '1';
+          signPaths([it.storage_path]).then(function(res){
+            if(res[it.storage_path]) video.src = res[it.storage_path] + '#t=0.1';
+            else btn.classList.add('failed');
+          }).catch(function(){ btn.classList.add('failed'); });
+        }else{ btn.classList.add('failed'); }
+      });
+      btn.appendChild(video);
+      btn.appendChild(loader);
+      btn.appendChild(badge);
+      var play = document.createElement('span');
+      play.className = 'play';
+      play.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>';
+      btn.appendChild(play);
+      var vurl = state.signed[it.storage_path];
+      if(vurl) video.src = vurl + '#t=0.1';
+      btn.addEventListener('click', function(){ openLightbox(index); });
+      return btn;
+    }
+
     var img = document.createElement('img');
     img.alt = altText(it);
     img.loading = 'lazy';
@@ -618,9 +676,11 @@
       var eColor = eColors[0] || '';
       if(state.filter === 'morning') bits.push('아침 출근룩');
       else if(state.filter === 'evening') bits.push(eColor ? ('저녁 해변 · ' + eColor) : '저녁 해변');
+      else if(state.filter === 'video') bits.push('동영상');
       else {
         if(g.morning.length) bits.push('아침 출근룩');
         if(eColor) bits.push('저녁 ' + eColor);
+        if(g.video.length) bits.push('동영상 ' + g.video.length + '개');
       }
       sub.textContent = bits.join(' · ');
       head.appendChild(sub);
@@ -642,7 +702,7 @@
     if(!groups.length){
       var empty = document.createElement('div');
       empty.className = 'empty';
-      empty.textContent = '아직 보여 드릴 사진이 없어요.';
+      empty.textContent = state.filter === 'video' ? '아직 보여 드릴 동영상이 없어요.' : '아직 보여 드릴 사진이 없어요.';
       timeline.appendChild(empty);
     }
     updateFoot();
@@ -651,17 +711,21 @@
   function updateFoot(){
     var total = state.items.length;
     if(!total){ $('foot').textContent = ''; return; }
+    var vids = state.items.filter(isVideo).length;
+    var photos = total - vids;
     var dates = state.items.map(function(x){ return x.photo_date; }).sort();
-    $('foot').textContent = '🔒 비공개 갤러리 · 사진 ' + total + '장 · ' + dates[0] + ' ~ ' + dates[dates.length-1] + ' · 로그인한 계정만 볼 수 있어요';
+    $('foot').textContent = '🔒 비공개 갤러리 · 사진 ' + photos + '장' + (vids ? ' · 동영상 ' + vids + '개' : '') + ' · ' + dates[0] + ' ~ ' + dates[dates.length-1] + ' · 로그인한 계정만 볼 수 있어요';
   }
 
   function updateCounts(){
-    var m = 0, e = 0;
-    state.items.forEach(function(it){ if(it.category === 'morning') m++; else e++; });
-    $('n-all').textContent = String(m + e);
+    var m = 0, e = 0, v = 0;
+    state.items.forEach(function(it){ if(isVideo(it)) v++; else if(it.category === 'morning') m++; else e++; });
+    $('n-all').textContent = String(m + e + v);
     $('n-morning').textContent = String(m);
     $('n-evening').textContent = String(e);
-    $('brand-sub').textContent = '아침 룩 ' + m + '장 · 저녁 해변 ' + e + '장';
+    $('n-video').textContent = String(v);
+    $('tab-video').hidden = (v === 0);
+    $('brand-sub').textContent = '아침 룩 ' + m + '장 · 저녁 해변 ' + e + '장' + (v ? ' · 동영상 ' + v + '개' : '');
   }
 
   function setTab(filter){
@@ -673,10 +737,17 @@
 
   /* ================= 라이트박스 ================= */
   var lb = {
-    root: $('lightbox'), img: $('lb-img'), title: $('lb-title'), caption: $('lb-caption'),
+    root: $('lightbox'), img: $('lb-img'), video: $('lb-video'), title: $('lb-title'), caption: $('lb-caption'),
     count: $('lb-count'), prev: $('lb-prev'), next: $('lb-next'), spinner: $('lb-spinner'),
     stage: $('lb-stage'), close: $('lb-close')
   };
+
+  function resetLightboxVideo(){
+    try{ lb.video.pause(); }catch(e){}
+    try{ lb.video.removeAttribute('src'); lb.video.load(); }catch(e){}
+    lb.video.hidden = true;
+    lb.video.onloadeddata = lb.video.oncanplay = lb.video.onerror = null;
+  }
 
   function openLightbox(index){
     if(index < 0 || index >= state.viewList.length) return;
@@ -694,11 +765,15 @@
     state.lbIndex = -1;
     lb.img.removeAttribute('src');
     lb.img.classList.remove('ready');
+    resetLightboxVideo();
   }
 
   function renderLightbox(){
     var it = state.viewList[state.lbIndex];
     if(!it) return;
+    resetLightboxVideo();
+    lb.img.onload = lb.img.onerror = null;
+    lb.img.hidden = false;
     var total = state.viewList.length;
     lb.title.textContent = fullDateLabel(it.photo_date) + ' · ' + tileLabel(it);
     lb.caption.textContent = it.caption || '';
@@ -710,6 +785,36 @@
     lb.spinner.hidden = false;
     var url = state.signed[it.storage_path];
     lb.img.alt = altText(it);
+
+    if(isVideo(it)){
+      // 동영상: <video controls playsinline> 으로 바로 재생
+      lb.img.hidden = true;
+      lb.video.hidden = false;
+      if(url){
+        var vready = function(){ lb.spinner.hidden = true; };
+        lb.video.onloadeddata = vready;
+        lb.video.oncanplay = vready;
+        lb.video.onerror = function(){
+          var retried = lb.video.dataset.retryPath === it.storage_path;
+          if(!retried){
+            lb.video.dataset.retryPath = it.storage_path;
+            signPaths([it.storage_path]).then(function(res){
+              if(res[it.storage_path]) lb.video.src = res[it.storage_path];
+              else lb.spinner.hidden = true;
+            }).catch(function(){ lb.spinner.hidden = true; });
+          }else{ lb.spinner.hidden = true; }
+        };
+        lb.video.src = url;
+        try{
+          var pr = lb.video.play();
+          if(pr && pr.catch) pr.catch(function(){});
+        }catch(e){}
+      }else{
+        lb.spinner.hidden = true;
+      }
+      return;
+    }
+
     if(url){
       lb.img.onload = function(){ lb.img.classList.add('ready'); lb.spinner.hidden = true; };
       lb.img.onerror = function(){
@@ -735,7 +840,9 @@
     var total = state.viewList.length;
     [state.lbIndex - 1, state.lbIndex + 1].forEach(function(i){
       if(i < 0 || i >= total) return;
-      var p = state.viewList[i].storage_path;
+      var nv = state.viewList[i];
+      if(isVideo(nv)) return;
+      var p = nv.storage_path;
       var u = state.signed[p];
       if(u){ var im = new Image(); im.src = u; }
     });
@@ -754,6 +861,7 @@
     var sx = 0, sy = 0, tracking = false;
     lb.stage.addEventListener('pointerdown', function(e){
       if(e.target.closest('button')) return;
+      if(e.target === lb.video) return; // 플레이어 컨트롤 조작은 스와이프로 보지 않음
       tracking = true; sx = e.clientX; sy = e.clientY;
     });
     lb.stage.addEventListener('pointerup', function(e){
@@ -777,12 +885,14 @@
   document.addEventListener('keydown', function(e){
     if(lb.root.hidden) return;
     if(e.key === 'Escape'){ e.preventDefault(); closeLightbox(); }
+    else if(e.target === lb.video && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === ' ')){ return; } // 영상 탐색·재생 키는 플레이어에 맡김
     else if(e.key === 'ArrowLeft'){ e.preventDefault(); stepLightbox(-1); }
     else if(e.key === 'ArrowRight'){ e.preventDefault(); stepLightbox(1); }
     else if(e.key === 'Tab'){
-      // 포커스 가두기: 닫기·이전·다음 버튼 사이만
+      // 포커스 가두기: 닫기·이전·다음 버튼(동영상이면 플레이어 포함) 사이만
       var focusables = [lb.close];
       if(state.viewList.length > 1){ focusables.push(lb.prev, lb.next); }
+      if(!lb.video.hidden) focusables.push(lb.video);
       var i = focusables.indexOf(document.activeElement);
       e.preventDefault();
       var nextI = (i + (e.shiftKey ? -1 : 1) + focusables.length) % focusables.length;
