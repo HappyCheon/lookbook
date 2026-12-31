@@ -1158,21 +1158,45 @@
     if(n >= 1048576) return (Math.round(n / 104857.6) / 10) + 'MB';
     return Math.max(1, Math.round(n / 1024)) + 'KB';
   }
-  function sanitizeBase(name){
-    var b = String(name || '').replace(/\.[^.]+$/, '');
-    b = b.replace(/^\d{4}-\d{2}-\d{2}[-_]/, '');
-    b = b.replace(/[^A-Za-z0-9가-힣@._-]+/g, '-').replace(/-+/g, '-').replace(/^[-_.]+|[-_.]+$/g, '');
-    if(b.length > 60) b = b.slice(0, 60);
-    return b || 'upload';
+  function randomKey(){
+    var s = Date.now().toString(36);
+    try{
+      var a = new Uint32Array(1);
+      (window.crypto || window.msCrypto).getRandomValues(a);
+      s += '-' + a[0].toString(36);
+    }catch(e){
+      s += '-' + Math.random().toString(36).slice(2, 8);
+    }
+    return s;
   }
+  function sanitizeBase(name){
+    var orig = String(name || '');
+    var b = orig.replace(/\.[^.]+$/, '');
+    var hadNonAscii = /[^\x00-\x7F]/.test(b);
+    b = b.replace(/^\d{4}-\d{2}-\d{2}[-_]/, '');
+    // Supabase Storage 키에는 ASCII 안전 문자(A-Z a-z 0-9 _ -)만 남긴다(한글 등은 거부됨)
+    b = b.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/-+/g, '-').replace(/^[-_]+|[-_]+$/g, '');
+    if(b.length > 48) b = b.slice(0, 48).replace(/[-_]+$/g, '');
+    if(!b){
+      // 한글만 있던 이름 등 남은 ASCII가 없으면 upload + 짧은 고유 키
+      return 'upload-' + randomKey();
+    }
+    if(hadNonAscii){
+      // 원래 이름에 한글 등이 섞여 있었으면(ASCII 조각만 남음) 서로 겹치지 않게 고유 키를 붙인다
+      return b + '-' + randomKey();
+    }
+    return b;
+  }
+  var reservedPaths = {};
   function uniquePath(cat, date, base, ext){
     var folder = (cat === 'video') ? 'video' : cat;
     var stem = date + '-' + base;
     var path = folder + '/' + stem + '.' + ext;
     var n = 2;
-    while(state.items.some(function(x){ return x.storage_path === path; })){
+    while(reservedPaths[path] || state.items.some(function(x){ return x.storage_path === path; })){
       path = folder + '/' + stem + '-' + n + '.' + ext; n++;
     }
+    reservedPaths[path] = true;
     return path;
   }
   function encodePath(p){ return p.split('/').map(encodeURIComponent).join('/'); }
@@ -1279,6 +1303,7 @@
     upEl.bar.style.width = '0%'; upEl.ptext.textContent = '';
     upEl.go.textContent = '올리기'; upEl.go.disabled = true;
     up.busy = false;
+    reservedPaths = {};
     upEl.modal.hidden = false;
   }
   function closeUpload(){
