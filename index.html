@@ -348,7 +348,7 @@
       </div>
     </div>
     <div class="up-field"><label for="up-caption">캡션 (비워 두면 자동)</label><input type="text" id="up-caption" placeholder="예: 저녁 해변 · 라벤더"></div>
-    <p class="up-note">사진은 WebP로 바꿔 원본 해상도 그대로, 동영상은 mp4·mov 원본 그대로 올라갑니다(한 파일 최대 50MB). 파일 이름에 front·side·back·morning 이 있으면 구분을 자동으로 맞춥니다.</p>
+    <p class="up-note">사진은 WebP로 바꿔 원본 해상도 그대로, GIF·동영상은 원본 그대로 올라갑니다(한 파일 최대 50MB). 파일 이름에 front·side·back·morning 이 있으면 구분을 자동으로 맞춥니다.</p>
     <p class="form-error" id="up-error" role="alert" hidden></p>
     <div class="up-progress" id="up-progress" hidden><div class="up-bar"><div class="up-bar-in" id="up-bar-in"></div></div><span id="up-progress-text"></span></div>
     <div class="up-actions">
@@ -1190,6 +1190,10 @@
     return '저녁 해변 · ' + label;
   }
   function convertImage(file){
+    // GIF는 움직이는 원본 그대로 올린다(정지 WebP로 바꾸지 않음)
+    if(file.type === 'image/gif' || /\.gif$/i.test(file.name || '')){
+      return Promise.resolve({ blob: file, ctype: 'image/gif', ext: 'gif' });
+    }
     return new Promise(function(resolve, reject){
       var url = URL.createObjectURL(file);
       var img = new Image();
